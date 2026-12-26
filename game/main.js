@@ -1,7 +1,7 @@
 /* 시작, 접속, 업데이트, 조작 */
 const cleanId=t=>t.trim().replace(/\s/g,'');
 function titleShow(){$('title').hidden=false;$('hud').hidden=true;$('stage').hidden=true}
-function enterGame(){$('title').hidden=true;$('hud').hidden=false;$('stage').hidden=false;loadPerson('h',lookOf(S.hero,S.outfit)).then(()=>{const theme=['village','forest'].includes(S.map)?S.map:'village';G.scene.go(theme,S.pos&&S.map===theme?S.pos:null)})}
+function enterGame(){$('title').hidden=true;$('hud').hidden=false;$('stage').hidden=false;loadPerson('h',lookOf(S.hero,S.outfit)).then(()=>{const theme=['village','forest','harbor','snow','field'].includes(S.map)?S.map:'village';G.scene.go(theme,S.pos&&S.map===theme?S.pos:null)})}
 async function newHero(){
   const f=fresh();f.snd=S.snd;S=f;let h='boy',g=2,name='';
   if(!await UI.open(`<h2>누가 모험을 떠날까요?</h2><div class="pick" id="ph">${Object.entries(HEROES).map(([k,x])=>`<button data-h="${k}" aria-pressed="${k===h}">${ico(`f_${k}_cloth`,104)}${x.trait}<small>${x.desc}</small></button>`).join('')}</div><div class="btns"><button class="btn" data-v="1">이 용사로 할래요!</button></div>`,{x:true,setup:u=>u.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{h=b.dataset.h;u.querySelectorAll('[data-h]').forEach(x=>x.setAttribute('aria-pressed',x===b));Snd.play('tap',.3)})}))return false;
@@ -60,14 +60,29 @@ async function ready(){
 {
   const st=$('stick'),kn=$('knob'),sg=$('stage'),end=()=>{stick.x=stick.y=0;stick.id=null;kn.style.transform='';st.style.left=st.style.top=''};let ox=0,oy=0;
   const mv=e=>{if(e.pointerId!==stick.id)return;let x=(e.clientX-ox)/46,y=(e.clientY-oy)/46;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;kn.style.transform=`translate(${x*42}px,${y*42}px)`};
-  sg.addEventListener('pointerdown',e=>{if(stick.id!==null)return;stick.id=e.pointerId;try{sg.setPointerCapture(e.pointerId)}catch(_){}
+  const fine=!NATIVE&&matchMedia('(hover:hover) and (pointer:fine)').matches;addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&PC)setPC(false);else if(e.pointerType==='mouse'&&fine&&!PC)setPC(true)},true);
+  let drag=false;addEventListener('pointerup',()=>drag=false);sg.addEventListener('pointermove',e=>{if(drag&&G.map!=='rival')G.scene.click(e.clientX,e.clientY)});
+  sg.addEventListener('pointerdown',e=>{if(PC){drag=true;G.scene.click(e.clientX,e.clientY);return}if(stick.id!==null)return;stick.id=e.pointerId;try{sg.setPointerCapture(e.pointerId)}catch(_){}
     const r=st.getBoundingClientRect(),cx=r.left+64,cy=r.top+64;if(Math.hypot(e.clientX-cx,e.clientY-cy)<84){ox=cx;oy=cy}else{ox=Math.max(70,Math.min(innerWidth-70,e.clientX));oy=Math.min(innerHeight-70,e.clientY);st.style.left=ox+'px';st.style.top=oy+'px'}mv(e)});
   sg.addEventListener('pointermove',mv);for(const n of['pointerup','pointercancel','lostpointercapture'])sg.addEventListener(n,e=>e.pointerId===stick.id&&end());
   $('bAct').addEventListener('pointerdown',e=>{e.preventDefault();G.scene.act()});
   const menu=(id,f)=>$(id).addEventListener('click',()=>{if(!G.scene.live||UI.busy)return;if(G.scene.mode&&G.scene.mode.playing&&f!==mapWin&&f!==moreWin){toast('놀이가 끝난 뒤에 열 수 있어요.');return}Snd.play('tap',.3);f()});
   menu('mMap',mapWin);menu('mQuest',questLog);menu('goal',questLog);menu('mMon',monWin);menu('mMore',moreWin);
-  addEventListener('keydown',e=>{if(UI.busy)return;keys[e.code]=true;if(e.code==='Space'&&!e.repeat&&$('title').hidden){e.preventDefault();G.scene.act()}});
-  addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false;end()});addEventListener('contextmenu',e=>e.preventDefault());
+  addEventListener('keydown',e=>{
+    const typing=/^(INPUT)$/.test(e.target.tagName)&&e.target.type!=='checkbox';if(typing){if(e.key==='Enter'&&!$('ui').hidden){const b=[...$('ui').querySelectorAll('.btn[data-v]')].pop();b&&b.click()}return}
+    if(!$('title').hidden&&$('ui').hidden||e.ctrlKey||e.altKey||e.metaKey)return;
+    const go=e.code==='Space'||e.code==='Enter'||e.code==='KeyE',num=/^[0-9]$/.test(e.key)?e.key:'';
+    if(UI.busy){if(e.code==='Tab')return;if(go||num||e.key==='Backspace'||e.key==='Escape')e.preventDefault();if(e.repeat)return;
+      const u=$('ui'),pad=u.querySelector('.pad');
+      if(e.key==='Escape'){window.onBack();return}
+      if(pad){const b=u.querySelector(`[data-n="${e.key==='Backspace'?'지움':num}"]`);b&&b.click();return}
+      const pull=u.querySelector('.pull');if(pull){if(go)pull.click();return}
+      if(e.code==='KeyH'&&$('hbtn')){$('hbtn').click();return}
+      if(!u.hidden){const o=[...u.querySelectorAll('.opt,.pick button,.card')];if(num&&o[num-1])o[num-1].click();else if(go&&!u.querySelector('.opt')){const b=u.querySelector('.talk[data-v]')||[...u.querySelectorAll('.btn[data-v]')].filter(b=>!b.disabled).pop();if(b&&(b.matches('.talk')||u.querySelectorAll('.row,.quest').length===0))b.click()}return}
+      const o=[...document.querySelectorAll('#bbtn [data-b]')];if(num&&o[num-1])o[num-1].click();return}
+    keys[e.code]=true;if(go){e.preventDefault();if(!e.repeat)G.scene.act();return}if(e.repeat)return;
+    const m={KeyM:'mMap',KeyQ:'mQuest',KeyF:'mMon',Escape:'mMore'}[e.code];if(m)$(m).click()});
+  addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;end()});addEventListener('contextmenu',e=>e.preventDefault());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave();if(Snd.ctx)document.hidden?Snd.ctx.suspend():Snd.ctx.resume()});addEventListener('pagehide',()=>autosave());
 }
 boot();

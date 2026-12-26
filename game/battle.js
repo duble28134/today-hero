@@ -10,10 +10,10 @@ async function battle(foe,place){
   const bt=$('bt'),team=()=>S.mons.slice(0,3).filter(m=>m.hp>0);
   Snd.music('m_boss');
   bt.style.backgroundImage=`url("${sceneBg(place)}")`;
-  bt.innerHTML=`<div class="info" id="fi"></div><div class="foe ${boss?'bossy':''}" id="fo" style="background-image:url('${IMG['m_'+foe.sid]}')"></div><div class="me" id="mo"></div><div class="info" id="mi"></div><div id="bpan"><p id="bmsg"></p><div id="bbtn"></div></div>`;bt.hidden=false;
+  bt.className=boss?'boss':'';bt.innerHTML=`<div id="bst"><div class="disc df"></div><div class="disc dm"></div><div class="foe ${boss?'bossy':''}" id="fo" style="background-image:url('${IMG['m_'+foe.sid]}')"></div><div class="me" id="mo"></div><div class="info" id="fi"></div><div class="info" id="mi"></div></div><div id="bpan"><p id="bmsg"></p><div id="bbtn"></div></div>`;bt.hidden=false;
   const msg=async(t,ms=1000)=>{$('bmsg').textContent=t;$('bbtn').innerHTML='';await wait(ms)};
   const info=()=>{const b=(h,m)=>`<div class="bar"><b class="${h/m<.3?'lowhp':''}" style="width:${h/m*100}%"></b><span>${h} / ${m}</span></div>`;
-    $('fi').innerHTML=`${F.name} 레벨 ${foe.lv} ${typeTag(F.type)}${b(fhp,fmax)}`;$('mi').innerHTML=`${MONS[me.sid].name} 레벨 ${me.lv} ${typeTag(MONS[me.sid].type)}${b(me.hp,monMax(me))}<div style="display:flex;align-items:center">${ico('spark',22)}${spark}</div>`;$('mo').style.backgroundImage=`url("${IMG['m_'+me.sid]}")`};
+    const card=(m,lv,h,x)=>`<div class="nm"><b>${m.name}</b><span>레벨 ${lv}</span></div><div class="hp">${typeTag(m.type)}${b(h,x)}</div>`;$('fi').innerHTML=card(F,foe.lv,fhp,fmax);$('mi').innerHTML=card(MONS[me.sid],me.lv,me.hp,monMax(me))+`<div class="sp" role="img" aria-label="번개 ${spark}개">${[1,2,3,4,5].map(i=>`<span class="${i<=spark?'':'off'}">${ico('spark',22)}</span>`).join('')}</div>`;$('mo').style.backgroundImage=`url("${IMG['m_'+me.sid]}")`};
   const pop=(id,t)=>{const r=$(id).getBoundingClientRect(),e=document.createElement('div');e.className='pop';e.textContent=t;e.style.left=r.left+r.width/2-20+'px';e.style.top=r.top+r.height*.3+'px';bt.append(e);setTimeout(()=>e.remove(),800)};
   const strike=async(from,to,n)=>{const a=$(from),b=$(to);a.classList.add('hop');await wait(200);b.classList.add('hurt');pop(to,n);Snd.play('hit');await wait(420);a.classList.remove('hop');b.classList.remove('hurt')};
   const menu=(html)=>new Promise(res=>{$('bbtn').innerHTML=html;$('bbtn').onclick=e=>{const b=e.target.closest('[data-b]');if(b&&!b.disabled){$('bbtn').onclick=null;Snd.play('tap',.3);res(b.dataset.b)}}});
@@ -24,11 +24,11 @@ async function battle(foe,place){
   };
   info();await msg(boss?'개굴! 내 연못에 온 용사가 너냐?':`야생 ${josa(F.name,'을','를')} 만났어요!`,1300);
   while(!out){
-    const M=MONS[me.sid],can=!boss&&fhp<=fmax/2;
+    const M=MONS[me.sid],can=!boss&&fhp<=fmax/2,mul=typeMul(M.type,F.type);
     $('bmsg').textContent=`${josa(M.name,'은','는')} 무엇을 할까요?`;
-    const c=await menu(`<div class="btns two" style="margin:0"><button class="btn" data-b="hit">몸통 박치기<small>맞히면 번개 +1</small></button><button class="btn blue" data-b="skill" ${spark<1?'disabled':''}>${M.skill}<small>센 공격, 번개 -1</small></button><button class="btn green" data-b="catch" ${can?'':'disabled'}>친구하기<small>${boss?'왕은 안 돼요':can?'지금이에요!':'체력이 절반 아래일 때'}</small></button><button class="btn plain" data-b="more">가방, 교체<small>도망도 여기서</small></button></div>`);
+    const c=await menu(`<div class="btns two"><button class="btn" data-b="hit">몸통 박치기<small>맞히면 번개 +1</small></button><button class="btn blue" data-b="skill" ${spark<1?'disabled':''}>${M.skill}<small>${spark<1?'번개가 필요해요':mul>1?'효과 최고':mul<1?'효과 약함':'센 공격'}${spark<1?'':', 번개 -1'}</small></button><button class="btn green" data-b="catch" ${can?'':'disabled'}>친구하기<small>${boss?'왕은 안 돼요':can?'지금이에요!':'체력이 절반 아래일 때'}</small></button><button class="btn plain" data-b="more">가방, 교체<small>도망도 여기서</small></button></div>`);
     if(c==='more'){
-      const o=team().filter(m=>m!==me),v=await menu(`<div class="btns two" style="margin:0"><button class="btn green" data-b="pot" ${S.pots&&me.hp<monMax(me)?'':'disabled'}>회복약 ${S.pots}개</button>${o.map(m=>`<button class="btn plain" data-b="s${S.mons.indexOf(m)}">${MONS[m.sid].name}<small>체력 ${m.hp}</small></button>`).join('')}<button class="btn plain" data-b="run">도망가기</button><button class="btn" data-b="back">돌아가기</button></div>`);
+      const o=team().filter(m=>m!==me),v=await menu(`<div class="btns two"><button class="btn green" data-b="pot" ${S.pots&&me.hp<monMax(me)?'':'disabled'}>회복약 ${S.pots}개</button>${o.map(m=>`<button class="btn plain" data-b="s${S.mons.indexOf(m)}">${MONS[m.sid].name}<small>체력 ${m.hp}</small></button>`).join('')}<button class="btn plain" data-b="run">도망가기</button><button class="btn" data-b="back">돌아가기</button></div>`);
       if(v==='back')continue;if(v==='run'){await msg('무사히 빠져나왔어요!');out='run';break}
       if(v==='pot'){S.pots--;me.hp=Math.min(monMax(me),me.hp+POTION.heal);Snd.play('heal');info();await msg('체력이 회복됐어요!')}else{me=S.mons[+v.slice(1)];info();await msg(`${MONS[me.sid].name}, 부탁해!`)}
       await foeTurn();continue;

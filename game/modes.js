@@ -6,9 +6,9 @@ const MODES={};
 /* 마을: 매일 다른 곳에 숨는 보물상자 이벤트 */
 MODES.village={
   enter(w){this.box=null;if(S.event!==today()&&S.open.forest){let n=0;for(const c of today())n=n*31+c.charCodeAt(0)|0;const[x,y]=w.M.hide[Math.abs(n)%w.M.hide.length];this.box={x,y,spr:w.put('chest0',x,y,46)};w.tweens.add({targets:this.box.spr,y:y-5,yoyo:true,repeat:-1,duration:500})}
-    if(!S.met)w.hold(async()=>{await wait(400);await UI.say('f_chief','촌장님',[`${esc(josa(S.name,'아','야'))}, 해맞이 마을에 온 걸 환영한다!`,'왼쪽을 손가락으로 밀면 걸을 수 있어. 화살표를 따라 나에게 오렴!']);S.met=true;save()})},
+    if(!S.met)w.hold(async()=>{await wait(400);await UI.say('f_chief','촌장님',[`${esc(josa(S.name,'아','야'))}, 해맞이 마을에 온 걸 환영한다!`,PC?'방향키나 마우스 클릭으로 걸을 수 있어. 화살표를 따라 나에게 와서 스페이스바를 누르렴!':'왼쪽을 손가락으로 밀면 걸을 수 있어. 화살표를 따라 나에게 오렴!']);S.met=true;save()})},
   label(w){return this.box&&dist(this.box,w.hero)<70?['chest0','열기']:null},
-  async act(w){if(!this.box||dist(this.box,w.hero)>=70)return;const b=this.box;this.box=null;w.burst(b.x,b.y-20);b.spr.destroy();S.event=today();const ups=award(EVENT);Snd.play('fan');await UI.prize('chest0','오늘의 보물 발견!',`금화 ${EVENT.gold}개와 ${couponName(EVENT.coupon)}!<br>내일은 다른 곳에 숨어 있어요.`);await showUps(ups)}
+  async act(w){if(!this.box||dist(this.box,w.hero)>=70)return;const b=this.box;this.box=null;w.burst(b.x,b.y-20);b.spr.destroy();S.event=today();const ups=award(EVENT);Snd.play('fan');await UI.prize('chest0','오늘의 보물 발견!',`별 ${EVENT.star}개와 금화 ${EVENT.gold}개!<br>내일은 다른 곳에 숨어 있어요.`);await showUps(ups)}
 };
 
 /* 모험의 숲과 연못: 몬스터 전투 */
@@ -16,16 +16,18 @@ const fight=async(w,m,foe,place)=>{const r=await battle(foe,place);w.grace=1;
   if(r==='lose'){w.travel('village');return r}
   if(r==='run'){m&&(m.calm=4);return r}
   if(m)w.drop(m);return r};
-MODES.forest={
-  enter(w){this.re=[];for(const[x,y]of w.M.mobs)this.spawn(w,x,y);this.grass=w.M.grass.map(([x,y])=>({x,y,spr:w.put('o_tuft',x,y,58)}))},
-  spawn(w,x,y){const Z=ZONES.forest,sid=pick(Z.mons),deep=1-y/w.M.h,lv=Math.max(2,Math.round(Z.lv[0]+(Z.lv[1]-Z.lv[0])*deep+Math.random()-.5));const m=w.mob('m_'+sid,x,y,58,{sid,lv,calm:1});m.tag=w.label(x,y,'레벨 '+lv,'#fff',14)},
-  async won(w,r){if(r!=='win'&&r!=='catch')return;S.wins++;save();hud();await dailyWin('forest');if(S.wins>=ZONES.forest.need)await clearZone('forest');hud()},
+const wild=(z,cnt)=>({
+  z,
+  enter(w){this.re=[];for(const[x,y]of w.M.mobs)this.spawn(w,x,y);this.grass=w.M.grass.map(([x,y])=>({x,y,spr:w.put(z==='field'?'o_tuftS':'o_tuft',x,y,58)}))},
+  spawn(w,x,y){const Z=ZONES[z],sid=pick(Z.mons),deep=1-y/w.M.h,lv=Math.max(2,Math.round(Z.lv[0]+(Z.lv[1]-Z.lv[0])*deep+Math.random()-.5));const m=w.mob('m_'+sid,x,y,58,{sid,lv,calm:1});m.tag=w.label(x,y,'레벨 '+lv,'#fff',14)},
+  async won(w,r){if(r!=='win'&&r!=='catch')return;S[cnt]++;save();hud();await dailyWin(z);if(S[cnt]>=ZONES[z].need)await clearZone(z);hud()},
   tick(w,dt){const h=w.hero;
     for(const m of w.mobs){m.calm=(m.calm||0)-dt;const d=dist(m,h);if(m.calm<0&&d<130&&w.grace<0){m.vx=(h.x-m.x)/d*70;m.vy=(h.y-m.y)/d*70;w.step(m,m.vx*dt,m.vy*dt)}else w.wander(m,dt,38);w.poseMob(m,dt);
-      if(d<40&&m.calm<0&&w.grace<0){this.re.push([m.home[0],m.home[1],18]);const e=this.re[this.re.length-1];w.hold(async()=>{const r=await fight(w,m,{sid:m.sid,lv:m.lv},'forest');if(r==='run'||r==='lose')this.re=this.re.filter(x=>x!==e);await this.won(w,r)});return}}
+      if(d<40&&m.calm<0&&w.grace<0){this.re.push([m.home[0],m.home[1],18]);const e=this.re[this.re.length-1];w.hold(async()=>{const r=await fight(w,m,{sid:m.sid,lv:m.lv},z);if(r==='run'||r==='lose')this.re=this.re.filter(x=>x!==e);await this.won(w,r)});return}}
     for(const e of this.re.slice()){e[2]-=dt;if(e[2]<0&&Math.hypot(e[0]-h.x,e[1]-h.y)>260){this.re=this.re.filter(x=>x!==e);this.spawn(w,e[0],e[1])}}
-    for(const g of this.grass){const d=Math.hypot(g.x-h.x,g.y-h.y);if(d<28){if(!g.in){g.in=true;Snd.play('grass',.3);w.tweens.add({targets:g.spr,angle:{from:-7,to:7},duration:80,yoyo:true,repeat:2,onComplete:()=>g.spr.setAngle(0)});if(w.grace<0&&Math.random()<.3){const sid=pick(ZONES.forest.grass),lv=rnd(3,6);w.hold(async()=>this.won(w,await fight(w,null,{sid,lv},'forest')));return}}}else if(d>50)g.in=false}}
-};
+    for(const g of this.grass){const d=Math.hypot(g.x-h.x,g.y-h.y);if(d<28){if(!g.in){g.in=true;Snd.play('grass',.3);w.tweens.add({targets:g.spr,angle:{from:-7,to:7},duration:80,yoyo:true,repeat:2,onComplete:()=>g.spr.setAngle(0)});if(w.grace<0&&Math.random()<.3){const sid=pick(ZONES[z].grass),lv=rnd(ZONES[z].lv[0]+1,ZONES[z].lv[1]);w.hold(async()=>this.won(w,await fight(w,null,{sid,lv},z)));return}}}else if(d>50)g.in=false}}
+});
+MODES.forest=wild('forest','wins');MODES.field=wild('field','fieldWins');
 MODES.pond={
   enter(w){this.k=null;if(!S.boss){this.k=w.mob('m_frogking',450,420,150);this.k.tag=w.label(450,260,'왕개구리','#ffe48a',22)}},
   tick(w,dt){const k=this.k;if(!k)return;w.poseMob(k,dt,4);if(dist(k,w.hero)<100&&w.grace<0&&!k.wait){k.wait=true;w.hold(async()=>{
@@ -104,15 +106,15 @@ MODES.silly={
 /* 라이벌 경기장: 물풍선 1대1. 물풍선은 문제를 풀어 채움 */
 const RIVALS=[{id:'r1',name:'시원이',hp:3,sp:105,rate:1.9,ball:210},{id:'r2',name:'번쩍이',hp:4,sp:135,rate:1.5,ball:240},{id:'r3',name:'그림자 대장',hp:5,sp:155,rate:1.25,ball:270}];
 MODES.rival={
-  enter(w){this.playing=false;this.shots=[];this.foe=null;w.hold(async()=>{await wait(500);if(!S.rivalSeen){await UI.say('f_ref',NPC.ref,['라이벌 경기장에 온 걸 환영해! 물풍선으로 겨루는 곳이지.','<b>던지기</b>를 누르면 라이벌 쪽으로 날아가. 상자 뒤에 숨으면 안전해!','물풍선이 떨어지면 문제를 풀어 채울 수 있어.']);S.rivalSeen=true;save()}await this.choose(w)})},
+  enter(w){this.playing=false;this.shots=[];this.foe=null;w.hold(async()=>{await wait(500);if(!S.rivalSeen){await UI.say('f_ref',NPC.ref,['라이벌 경기장에 온 걸 환영해! 물풍선으로 겨루는 곳이지.',PC?'움직이면서 <b>마우스로 클릭</b>한 곳에 던져 봐! 스페이스바는 자동 조준이야. 상자 뒤에 숨으면 안전해!':'<b>던지기</b>를 누르면 라이벌 쪽으로 날아가. 상자 뒤에 숨으면 안전해!','물풍선이 떨어지면 문제를 풀어 채울 수 있어.']);S.rivalSeen=true;save()}await this.choose(w)})},
   async talk(w,n){if(n.id==='ref'&&!this.playing)await this.choose(w)},
   async choose(w){const lv=S.rivalLv||0,v=await UI.open(`<h2>${ico('balloon',40)}누구와 겨룰까요?</h2>${RIVALS.map((r,i)=>`<button class="card" data-v="${i}" ${i<=lv?'':'disabled'}>${ico('f_'+r.id,80)}<span><b>${r.name}</b><span class="dim">${i<=lv?`하트 ${r.hp}개${i<lv?', 이겼어요!':''}`:'앞의 라이벌을 먼저 이겨요'}</span></span></button>`).join('')}`,{x:true});if(v===null)return;this.begin(w,+v)},
   begin(w,i){this.clean();const r=this.r=RIVALS[i];this.i=i;w.hero.x=430;w.hero.y=880;this.foe=w.person('n_'+r.id,430,260);this.tag=w.label(430,170,r.name,'#ffd0d0',17);this.hp=3;this.fhp=r.hp;this.ammo=3;this.cd=1.5;this.my=0;this.inv=0;this.finv=0;this.wt=0;this.playing=true;w.grace=1;toast('준비, 시작!')},
-  clean(){this.shots.forEach(s=>s.spr.destroy());this.shots=[];if(this.foe){this.foe.spr.destroy();this.foe.sh.destroy();this.tag.destroy();this.foe=null}},
+  clean(){G.scene.cameras.main.setFollowOffset(0,40);this.shots.forEach(s=>s.spr.destroy());this.shots=[];if(this.foe){this.foe.spr.destroy();this.foe.sh.destroy();this.tag.destroy();this.foe=null}},
   label(){return this.playing?this.ammo?['balloon',`던지기 ${this.ammo}`]:['spark','문제 풀기']:null},
   toss(w,a,b,mine,sp){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;this.shots.push({mine,x:a.x,y:a.y,vx:dx/d*sp,vy:dy/d*sp,t:3.2,spr:w.put(mine?'balloon':'balloonR',a.x,a.y,28)});Snd.play('swing',.35)},
-  act(w){if(!this.playing)return;if(!this.ammo)return w.hold(async()=>{const ok=await ask('물풍선 채우기');this.ammo=ok?4:1;toast(ok?'물풍선 4개!':'물풍선 1개만 채웠어요.')});if(this.my>0)return;this.my=.45;this.ammo--;this.toss(w,w.hero,{x:this.foe.x+(this.fvx||0)*.35,y:this.foe.y+(this.fvy||0)*.35},true,330)},
-  tick(w,dt){if(!this.playing)return;const h=w.hero,f=this.foe,r=this.r;this.my-=dt;this.cd-=dt;this.inv-=dt;this.finv-=dt;this.wt-=dt;
+  act(w,aim){if(!this.playing)return;if(!this.ammo)return w.hold(async()=>{const ok=await ask('물풍선 채우기');this.ammo=ok?4:1;toast(ok?'물풍선 4개!':'물풍선 1개만 채웠어요.')});if(this.my>0)return;this.my=.45;this.ammo--;this.toss(w,w.hero,aim||{x:this.foe.x+(this.fvx||0)*.35,y:this.foe.y+(this.fvy||0)*.35},true,330)},
+  tick(w,dt){if(!this.playing)return;const h=w.hero,f=this.foe,r=this.r;const cm=w.cameras.main,lim=cm.height/cm.zoom/2-120;cm.setFollowOffset(0,Math.max(-lim,Math.min(lim,(h.y-f.y)/2)));this.my-=dt;this.cd-=dt;this.inv-=dt;this.finv-=dt;this.wt-=dt;
     if(this.wt<0){this.wt=.6+Math.random()*.8;const d=dist(f,h),a=Math.atan2(h.y-f.y,h.x-f.x)+(d>330?Math.random()-.5:d<190?Math.PI+Math.random()-.5:(Math.random()<.5?1.5:-1.5));this.fvx=Math.cos(a)*r.sp;this.fvy=Math.sin(a)*r.sp}
     if(!w.step(f,this.fvx*dt,this.fvy*dt))this.wt=0;w.turn(f,h.x-f.x,h.y-f.y);w.pose(f,true,dt);f.spr.setAlpha(this.finv>0&&Math.floor(w.t*14)%2?.4:1);h.spr.setAlpha(this.inv>0&&Math.floor(w.t*14)%2?.4:1);this.tag.setPosition(f.x,f.y-88);
     if(this.cd<0){this.cd=r.rate*(.8+Math.random()*.4);this.toss(w,f,{x:h.x+rnd(-30,30),y:h.y+rnd(-30,30)},false,r.ball)}
@@ -122,3 +124,48 @@ MODES.rival={
     if(this.hp<=0||this.fhp<=0){this.playing=false;h.spr.setAlpha(1);score('');const win=this.fhp<=0;w.hold(async()=>{if(win){const first=this.i>=(S.rivalLv||0);S.rivalLv=Math.max(S.rivalLv||0,this.i+1);const ups=award({xp:first?30:12});Snd.play('fan');await UI.prize('f_'+r.id,'승리!',`${josa(r.name,'을','를')} 이겼어요!`);await showUps(ups);await dailyWin('rival');if(S.rivalLv>=3)await clearZone('rival')}else await UI.prize('f_'+r.id,'아쉬워요!',`${josa(r.name,'이','가')} 이겼어요. 다시 도전해요!`,'확인');this.clean();await this.choose(w)})}},
   leave(){this.playing=false;this.shots=[];this.foe=null}
 };
+
+/* 물결 마을 낚시터: 문제로 미끼를 얻고, 초록 칸에서 당겨 물고기를 낚습니다. */
+MODES.harbor={
+  enter(w){for(const x of[420,720])for(let y=720;y<1010;y+=27)w.put('o_plank',x,y,112,-60);
+    this.spots=w.M.spots.map(([x,y,bx,by])=>{const ring=w.add.ellipse(bx,by,70,26).setStrokeStyle(4,0xffffff,.8).setDepth(-40);if(!reduce)w.tweens.add({targets:ring,scale:1.4,alpha:.1,duration:1500,repeat:-1});const f=w.put('fi_piram',bx,by+16,46,-45).setAlpha(.45);w.tweens.add({targets:f,x:bx+16,yoyo:true,repeat:-1,duration:1700});w.put('rod',x+34,y-6,40);return{x,y,bx,by}})},
+  spot(w){return this.spots.find(s=>dist(s,w.hero)<75)},
+  label(w){return this.spot(w)?['rod','낚시하기']:null},
+  act(w){const s=this.spot(w);if(s)return w.hold(()=>fishWin(w,s))}
+};
+async function fishWin(w,s){
+  for(;;){
+    const v=await UI.open(`<h2>${ico('rod',40)}${s?'낚시하기':'미끼 얻기'}</h2><p>문제 3개를 풀면 맞힌 만큼 미끼를 얻어요.${s?'':' 미끼를 얻은 뒤 부두 끝에서 낚시해요!'}</p>${Object.entries(BAITS).map(([k,b])=>{const n=S.baits[k]||0;return`<div class="bait"><div class="cell">${ico('b_'+k,46)}</div><div><strong>${b.name} ${n}개</strong><small>문제 ${b.level}<br>금화 ${Math.min(...b.pool.map(f=>FISH[f].gold))}~${Math.max(...b.pool.map(f=>FISH[f].gold))}${b.star?`, 별 ${b.star}`:''}</small></div><div class="bb"><button class="btn plain" data-v="q${k}">문제 풀기</button>${s?`<button class="btn blue" data-v="c${k}" ${n?'':'disabled'}>던지기</button>`:''}</div></div>`}).join('')}`,{x:true});
+    if(!v)return;const k=v.slice(1);if(v[0]==='q')await baitMission(k);else await cast(w,s,k);
+  }
+}
+async function baitMission(k){
+  const b=BAITS[k];let n=0;
+  for(let i=0;i<3;i++){const r=await ask(`${b.name} 얻기 ${i+1}/3`,{x:true,tier:b.tier});if(r===null)break;if(r){n++;S.baits[k]=(S.baits[k]||0)+1;save()}}
+  if(n){Snd.play('fan');await UI.prize('b_'+k,`${b.name} ${n}개!`,'이제 물고기를 낚아 볼까요?')}
+}
+let FS=null; /* 당기기 상태 */
+async function cast(w,s,k){
+  const b=BAITS[k];S.baits[k]--;save();Snd.play('swing',.35);w.turn(w.hero,s.bx-w.hero.x,s.by-w.hero.y);
+  const line=w.add.graphics().setDepth(8e4),bob=w.put('bob',s.bx,s.by+6,30,8.1e4),hx=w.hero.x+18,hy=w.hero.y-46;
+  line.lineStyle(3,0x7a4a30).lineBetween(w.hero.x+6,w.hero.y-22,hx,hy).lineStyle(1.6,0xffffff,.9).lineBetween(hx,hy,s.bx,s.by-18);
+  const cam=w.cameras.main;cam.setFollowOffset(0,-150);const tw=w.tweens.add({targets:bob,y:s.by+11,yoyo:true,repeat:-1,duration:600});let raf=0;
+  const hits=+await UI.open(`<div class="center"><p class="big" id="fmsg" style="font-size:24px">물고기를 기다려요…</p><div id="gauge"><b></b><i></i></div><div class="pips"><i></i><i></i><i></i></div><div class="btns"><button class="btn blue pull" disabled>당기기!<kbd>스페이스</kbd></button></div></div>`,{low:true,setup(u,fin){
+    const g=u.querySelector('#gauge'),z=g.querySelector('b'),m=g.querySelector('i'),btn=u.querySelector('.pull'),pips=u.querySelectorAll('.pips i');let hit=0,tries=0,t0=0,lock=false;
+    const place=()=>{FS.zone=[Math.random()*(1-b.zone),b.zone];z.style.left=FS.zone[0]*100+'%';z.style.width=b.zone*100+'%'};
+    FS={pos:0,zone:[0,0],on:false};g.style.visibility='hidden';
+    const step=t=>{if(!FS)return;if(!t0)t0=t;const p=(t-t0)/1000*b.sp%2;if(!lock){FS.pos=p<1?p:2-p;m.style.left=FS.pos*100+'%'}raf=requestAnimationFrame(step)};
+    setTimeout(()=>{if(!FS)return;tw.timeScale=4;w.float(s.bx,s.by-20,'왔다!','#ffe48a');Snd.play('jump');$('fmsg').textContent='초록 칸에 오면 당겨요!';g.style.visibility='';btn.disabled=false;FS.on=true;place();raf=requestAnimationFrame(step)},1200+Math.random()*1300);
+    btn.addEventListener('click',()=>{if(lock||!FS||!FS.on)return;lock=true;const ok=FS.pos>=FS.zone[0]&&FS.pos<=FS.zone[0]+FS.zone[1];pips[tries++].className=ok?'on':'miss';if(ok)hit++;Snd.play(ok?'hit':'swing',.4);$('fmsg').textContent=ok?'좋아요!':'앗, 빗나갔어요!';FS.on=false;
+      setTimeout(()=>{if(tries===3)return fin(String(hit));place();lock=false;FS.on=true},550)});
+  }});
+  cancelAnimationFrame(raf);FS=null;line.destroy();tw.remove();bob.destroy();cam.setFollowOffset(0,40);
+  if(!hits){Snd.play('no');await UI.prize('b_'+k,'놓쳤어요!','물고기가 미끼만 먹고 도망갔어요. 다시 해 봐요!','확인');return}
+  w.burst(s.bx,s.by,0x9fe3ff,14);const lucky=k==='live'?Math.random():1;
+  if(lucky<.12){const own=S.mons.find(m=>m.sid==='byeolga');S.dex.byeolga=1;if(own)gainMonXp(own,40);else S.mons.push(newMon('byeolga',8));save();Snd.play('fan');await UI.prize('m_byeolga','별가오리를 만났어요!',own?'이미 친구라서 경험치가 올랐어요.':'바다의 별이 새 친구가 되었어요!');return}
+  if(lucky<.27){const ups=award({gold:80,star:5});hud();Snd.play('fan');await UI.prize('chest0','바닷속 보물상자!','별 5개와 금화 80개가 들어 있어요!');await showUps(ups);return}
+  const id=pick(b.pool),F=FISH[id],size=Math.round(F.cm[0]+(F.cm[1]-F.cm[0])*Math.min(1,(hits-1)/3+Math.random()*.34)),old=S.fish[id],gold=Math.max(1,Math.round(F.gold*(.6+hits*.2)));
+  S.fish[id]={n:(old?old.n:0)+1,best:Math.max(old?old.best:0,size)};const ups=award({gold,star:b.star,xp:4+b.tier*5});hud();Snd.play('fan');
+  await UI.prize('fi_'+id,`${F.name} ${size}cm!`,`${old?size>old.best?'<b>최고 기록이에요!</b><br>':'':'<b>처음 낚은 물고기예요!</b><br>'}금화 ${gold}개${b.star?`와 별 ${b.star}개`:''}를 받았어요.`);
+  await showUps(ups);await dailyWin('harbor');if(Object.keys(S.fish).length>=ZONES.harbor.need)await clearZone('harbor');
+}
